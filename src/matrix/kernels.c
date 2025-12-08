@@ -53,6 +53,23 @@ Matrix *matrix_generator_gaussian_pdf(ssize_t width, ssize_t height, double sigm
 	return matrix;
 }
 
+
+static Tensor *tensor_generator_gaussian_pdf(ssize_t width, ssize_t height, double sigma, double scale, ssize_t x_offset,
+                                      ssize_t y_offset) {
+	Matrix *m = matrix_generator_gaussian_pdf(width, height, sigma, scale, x_offset, y_offset);
+    Tensor *t = (Tensor *) malloc(sizeof(Tensor));
+    if (!t) return NULL;
+    t->len = 1;
+    t->data = (Matrix **) malloc(sizeof(Matrix *));
+    if (!t->data) {
+        free(t);
+        return NULL;
+    }
+    t->data[0] = m;
+    return t;
+}
+
+
 Matrix *matrix_gaussian_pdf_alpha(ssize_t width, ssize_t height, double sigma, double scale, ssize_t x_offset,
                                   ssize_t y_offset) {
 	scale = 1.0; // TODO: remove scaling

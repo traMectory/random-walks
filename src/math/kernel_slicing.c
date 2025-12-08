@@ -14,6 +14,10 @@ double compute_angle_ks(double x, double y) {
 }
 
 void compute_overlap_percentages(int W, int D, Tensor *tensor) {
+    if (W % 2 == 0) {
+        fprintf(stderr, "Kernel width W must be odd.\n");
+        return;
+    }
     const int S = W / 2;
     const double angle_step = 360.0 / D;
     if (!tensor->data) return;

@@ -133,7 +133,17 @@ RW_API int matrix_in_bounds(const Matrix *m, size_t x, size_t y);
  * @param y The y-coordinate (row index).
  * @return The value at the specified coordinates.
  */
-#define matrix_get(matrix, x, y) ((matrix)->data.points[(y) * matrix->width + (x)])
+#define matrix_get(matrix, x, y) ((matrix)->data.points[(y) * (matrix)->width + (x)])
+
+/**
+ * @brief Get the values pair at the specified (x, y) coordinates in the matrix.
+ * 
+ * @param m A pointer to the Matrix. Must not be NULL.
+ * @param x The x-coordinate (column index).
+ * @param y The y-coordinate (row index).
+ * @return The values pair at the specified coordinates.
+ */
+#define matrix_get_pair(matrix, x, y) ((matrix)->data.pairs[(y) * (matrix)->width + (x)])
 
 /**
  * @brief Set the value at the specified (x, y) coordinates in the matrix.
@@ -144,6 +154,16 @@ RW_API int matrix_in_bounds(const Matrix *m, size_t x, size_t y);
  * @param val The value to set at the specified coordinates.
  */
 #define matrix_set(matrix, x, y, value) ((matrix)->data.points[(y) * (matrix)->width + (x)] = (value))
+
+/**
+ * @brief Set the value at the specified (x, y) coordinates in the matrix.
+ * 
+ * @param m A pointer to the Matrix. Must not be NULL.
+ * @param x The x-coordinate (column index).
+ * @param y The y-coordinate (row index).
+ * @param val The value to set at the specified coordinates.
+ */
+#define matrix_set_pair(matrix, x, y, prob, value) ((matrix)->data.pairs[(y) * (matrix)->width + (x)] = (Pair){prob, value})
 
 /**
  * @brief Fill the entire matrix with a specified value.
