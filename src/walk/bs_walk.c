@@ -9,7 +9,7 @@ Tensor *biased_brownian_init(const Biases *biases, const Matrix *base_kernel, co
                              const ssize_t T, const ssize_t start_x, const ssize_t start_y) {
 	const enum bias_kind kind = biases->kind;
 	const int S = (int) base_kernel->width / 2;
-	Tensor *tensor = tensor_new(W, H, T);
+	Tensor *tensor = tensor_new(W, H, T, true);
 	if (!tensor) return NULL;
 	matrix_set(tensor->data[0], start_x, start_y, 1.0);
 

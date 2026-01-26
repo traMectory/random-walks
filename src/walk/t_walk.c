@@ -38,7 +38,7 @@ Tensor **mixed_walk_time_compact(ssize_t W, ssize_t H,
 	assert(DP_mat != NULL && "Failed to allocate DP_mat");
 
 	for (int i = 0; i < T; i++) {
-		Tensor *current = tensor_new(W, H, max_D);
+		Tensor *current = tensor_new(W, H, max_D, true);
 		assert(current != NULL && "Failed to create tensor");
 		DP_mat[i] = current;
 	}

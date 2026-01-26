@@ -22,7 +22,7 @@
 #include "math/math_utils.h"
 #include "walk/c_walk.h"
 
-Tensor *tensor_new(size_t width, size_t height, size_t depth) {
+Tensor *tensor_new(size_t width, size_t height, size_t depth, bool use_points) {
     Tensor *t = (Tensor *) malloc(sizeof(Tensor));
     if (t == NULL) {
         fprintf(stderr, "Fehler bei der Speicherzuweisung für den Tensor!\n");
@@ -37,7 +37,7 @@ Tensor *tensor_new(size_t width, size_t height, size_t depth) {
     }
     t->len = depth;
     for (size_t i = 0; i < depth; i++) {
-        Matrix *m = matrix_new(width, height);
+        Matrix *m = matrix_new(width, height, use_points);
         if (m == NULL) {
             fprintf(stderr, "Fehler bei der Speicherzuweisung für den Matrix!\n");
             for (size_t d = 0; d < i; d++) {
@@ -244,7 +244,7 @@ Tensor *tensor_copy(const Tensor *original) {
     }
 
     // Neuen Tensor erstellen
-    Tensor *copy = tensor_new(original->data[0]->width, original->data[0]->height, original->len);
+    Tensor *copy = tensor_new(original->data[0]->width, original->data[0]->height, original->len, true);
     if (copy == NULL) {
         return NULL;
     }

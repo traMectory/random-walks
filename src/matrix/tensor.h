@@ -29,7 +29,7 @@ extern "C" {
  * @return Pointer to a newly allocated Tensor, or NULL on failure.
  * @note The caller owns the returned Tensor and must free it with tensor_free().
  */
-Tensor *tensor_new(size_t width, size_t height, size_t depth);
+Tensor *tensor_new(size_t width, size_t height, size_t depth, bool use_points);
 
 /**
  * @brief Create a new set from an array of tensors.

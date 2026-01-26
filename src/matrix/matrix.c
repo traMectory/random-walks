@@ -9,7 +9,7 @@
 
 #include "math/math_utils.h"
 
-RW_API Matrix *matrix_new(const ssize_t width, const ssize_t height) {
+RW_API Matrix *matrix_new(const ssize_t width, const ssize_t height, bool use_points) {
     Matrix *m = (Matrix *) malloc(sizeof(Matrix));
     if (!m) return NULL; // Fehlerbehandlung für Matrix Allokierung
 
@@ -17,11 +17,33 @@ RW_API Matrix *matrix_new(const ssize_t width, const ssize_t height) {
     m->height = height;
     m->len = width * height;
 
-    // Speicher für die Matrixdaten allokieren
-    m->data.points = (double *) calloc(m->len, sizeof(double));
-    if (!m->data.points) {
-        free(m); // Speicher für Matrix freigeben
-        return NULL; // Fehlerbehandlung
+    if (use_points) 
+    {
+        // Speicher für die Matrixdaten allokieren
+        m->data.points = (double *) calloc(m->len, sizeof(double));
+        if (!m->data.points) {
+            free(m); // Speicher für Matrix freigeben
+            return NULL; // Fehlerbehandlung
+        }
+    } else {
+
+        m->data.pairs = (Pair **) malloc(m->len * sizeof(Pair *));
+        if (!m->data.pairs) {
+            free(m->data.pairs);
+            return NULL;
+        }
+
+        for (ssize_t i = 0; i < m->len; ++i) {
+            m->data.pairs[i] = malloc(sizeof(Pair));
+            
+            if (!m->data.pairs[i]) {
+                for (ssize_t j = 0; j < i; ++j) {
+                    free(m->data.pairs[j]);
+                }
+            }
+            m->data.pairs[i]->first = 2.0;
+            m->data.pairs[i]->second = 2.0;
+        }
     }
 
     return m;
@@ -82,7 +104,7 @@ RW_API void matrix_pooling_avg(Matrix *dst, const Matrix *src) {
 RW_API Matrix *matrix_copy(const Matrix *matrix) {
     assert(matrix != NULL); // Überprüft, ob matrix nicht NULL ist
 
-    Matrix *copy = matrix_new(matrix->width, matrix->height);
+    Matrix *copy = matrix_new(matrix->width, matrix->height, true);
     if (copy == NULL) {
         return NULL; // Fehler, wenn die Kopie nicht erfolgreich erstellt werden konnte
     }
@@ -120,7 +142,7 @@ RW_API Matrix *matrix_add(const Matrix *a, const Matrix *b) {
     assert(b != NULL); // Überprüft, ob matrix nicht NULL ist
     if (a->len != b->len) return NULL; // Grundprüfung
 
-    Matrix *result = matrix_new(a->width, a->height);
+    Matrix *result = matrix_new(a->width, a->height, true);
     if (result == NULL) return NULL;
 
     const size_t len = a->len;
@@ -138,7 +160,7 @@ RW_API Matrix *matrix_sub(const Matrix *a, const Matrix *b) {
     assert(b != NULL); // Überprüft, ob matrix nicht NULL ist
     if (a->len != b->len) return NULL; // Grundprüfung
 
-    Matrix *result = matrix_new(a->width, a->height);
+    Matrix *result = matrix_new(a->width, a->height, true);
     if (result == NULL) return NULL;
 
     const size_t len = a->len;
@@ -156,7 +178,7 @@ RW_API Matrix *matrix_mul(const Matrix *a, const Matrix *b) {
     assert(b != NULL); // Überprüft, ob matrix nicht NULL ist
     if (a->len != b->len) return NULL; // Grundprüfung
 
-    Matrix *result = matrix_new(b->width, a->height);
+    Matrix *result = matrix_new(b->width, a->height, true);
     if (result == NULL) return NULL;
 
     const double *data_a = a->data.points;
@@ -181,7 +203,7 @@ RW_API Matrix *matrix_elementwise_mul(const Matrix *a, const Matrix *b) {
     assert(a->len == b->len);
     if (a->len != b->len) return NULL; // Grundprüfung
 
-    Matrix *result = matrix_new(a->width, a->height);
+    Matrix *result = matrix_new(a->width, a->height, true);
     if (result == NULL) return NULL;
 
     const size_t len = a->len;
@@ -238,7 +260,7 @@ RW_API Matrix *matrix_invert(const Matrix *input) {
         }
 
         // Inverse berechnen für 2x2 Matrix
-        Matrix *inv = matrix_new(input->width, input->height);
+        Matrix *inv = matrix_new(input->width, input->height, true);
         if (inv->data.points == NULL) {
             fprintf(stderr, "Fehler bei der Speicherzuweisung für die Inverse Matrix!\n");
             exit(EXIT_FAILURE);
@@ -361,7 +383,7 @@ RW_API Matrix *matrix_load(const char *filename) {
     size_t width, height;
     fread(&width, sizeof(size_t), 1, file);
     fread(&height, sizeof(size_t), 1, file);
-    Matrix *mat = matrix_new(width, height);
+    Matrix *mat = matrix_new(width, height, true);
     if (mat == NULL) {
         perror("Error allocating memory for matrix");
         fclose(file);
@@ -417,7 +439,7 @@ RW_API Matrix *matrix_combind(const Matrix *matrix1, const Matrix *matrix2) {
         return NULL; // Fehlerbehandlung
     }
 
-    Matrix *result = matrix_new(matrix1->width, matrix1->height);
+    Matrix *result = matrix_new(matrix1->width, matrix1->height, true);
     if (result == NULL) return NULL;
 
     for (int i = 0; i < matrix1->len; i++) {
@@ -464,7 +486,7 @@ RW_API int matrix_add_inplace(Matrix *dst, const Matrix *src) {
 
 
 RW_API Matrix *matrix_upsample_bilinear(const Matrix *input, ssize_t new_w, ssize_t new_h) {
-    Matrix *output = matrix_new(new_w, new_h);
+    Matrix *output = matrix_new(new_w, new_h, true);
     if (!output) return NULL;
 
     double x_ratio = (double) (input->width - 1) / (new_w - 1);
@@ -509,7 +531,7 @@ RW_API Matrix *matrix_rotate(Matrix *original, double angle) {
     size_t new_height = original->width;
 
     // Erstelle eine neue Matrix für das Ergebnis
-    Matrix *rotated = matrix_new(new_width, new_height);
+    Matrix *rotated = matrix_new(new_width, new_height, true);
     rotated->len = new_width * new_height;
     rotated->data.points = (double *) malloc(rotated->len * sizeof(double));
 
@@ -539,7 +561,7 @@ RW_API Matrix *matrix_rotate_center(Matrix *original, double angle) {
     size_t new_height = original->height;
 
     // Erstelle eine neue Matrix für das Ergebnis
-    Matrix *rotated = matrix_new(new_width, new_height);
+    Matrix *rotated = matrix_new(new_width, new_height, true);
     rotated->len = new_width * new_height;
     rotated->data.points = (double *) malloc(rotated->len * sizeof(double));
 

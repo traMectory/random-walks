@@ -51,7 +51,7 @@ extern "C" {
  * @return A pointer to the newly created Matrix, or NULL if allocation fails.
  * @note The caller owns the returned Matrix and must free it with matrix_free().
  */
-RW_API Matrix *matrix_new(ssize_t width, ssize_t height);
+RW_API Matrix *matrix_new(ssize_t width, ssize_t height, bool use_points);
 
 /**
  * @brief Free the memory allocated for a matrix.
@@ -163,7 +163,7 @@ RW_API int matrix_in_bounds(const Matrix *m, size_t x, size_t y);
  * @param y The y-coordinate (row index).
  * @param val The value to set at the specified coordinates.
  */
-#define matrix_set_pair(matrix, x, y, prob, value) ((matrix)->data.pairs[(y) * (matrix)->width + (x)] = (Pair){prob, value})
+#define matrix_set_pair(matrix, x, y, prob, value) ((matrix)->data.pairs[(y) * (matrix)->width + (x)] =  new Pair{prob, value})
 
 /**
  * @brief Fill the entire matrix with a specified value.

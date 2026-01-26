@@ -11,7 +11,7 @@
 Tensor *brownian_init(const Matrix *kernel, const ssize_t W, const ssize_t H, const ssize_t T, const ssize_t start_x,
                       const ssize_t start_y) {
 	const int S = (int) kernel->width / 2;
-	Tensor *tensor = tensor_new(W, H, T);
+	Tensor *tensor = tensor_new(W, H, T, true);
 	matrix_set(tensor->data[0], start_x, start_y, 1.0);
 	for (int t = 1; t < T; t++) {
 		printf("t = %d\n", t);

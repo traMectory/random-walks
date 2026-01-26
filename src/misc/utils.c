@@ -15,7 +15,7 @@ double calculate_ram_mib(ssize_t D, ssize_t W, ssize_t H, ssize_t T, bool terrai
 
     // Add 30% buffer
     total_mib *= 1.3;
-    printf("walker requires %f MiB of RAM\n", total_mib);
+    // printf("walker requires %f MiB of RAM\n", total_mib);
     return total_mib;
 }
 
@@ -37,7 +37,7 @@ double get_mem_available_mib() {
 
     fclose(fp);
 
-    printf("You have %f MiB of free RAM\n", mem_available_kb / 1024.0);
+    // printf("You have %f MiB of free RAM\n", mem_available_kb / 1024.0);
 
     // Convert kB to MiB
     return mem_available_kb / 1024.0;

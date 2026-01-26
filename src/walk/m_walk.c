@@ -37,8 +37,8 @@ static void m_walk_serialized(ssize_t W, ssize_t H, const TerrainMap *terrain_ma
 	const double init_value = 1.0f / (double) start_kernel->len;
 
 	// Allocate only current and previous
-	Tensor *prev = tensor_new(W, H, max_D);
-	Tensor *current = tensor_new(W, H, max_D);
+	Tensor *prev = tensor_new(W, H, max_D, true);
+	Tensor *current = tensor_new(W, H, max_D, true);
 	for (int d = 0; d < max_D; d++) {
 		matrix_set(prev->data[d], start_x, start_y, init_value);
 	}
@@ -130,7 +130,7 @@ Tensor **m_walk(ssize_t W, ssize_t H, TerrainMap *terrain_map, KernelParametersM
 	const double init_value = 1.0f / (double) start_kernel->len;
 	Tensor **DP_mat = malloc(T * sizeof(Tensor *));
 	for (int i = 0; i < T; i++) {
-		Tensor *current = tensor_new(W, H, max_D);
+		Tensor *current = tensor_new(W, H, max_D, true);
 		DP_mat[i] = current;
 	}
 	for (int d = 0; d < max_D; d++) {

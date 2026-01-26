@@ -41,7 +41,7 @@ Tensor **correlated_init(ssize_t W, ssize_t H, const Tensor *kernel, const ssize
 		}
 
 		// Initialize and save step 0
-		Tensor *step0 = tensor_new(W, H, D);
+		Tensor *step0 = tensor_new(W, H, D, true);
 		for (int d = 0; d < D; d++)
 		{
 			matrix_set(step0->data[d], start_x, start_y, 1.0 / (double)D);
@@ -63,7 +63,7 @@ Tensor **correlated_init(ssize_t W, ssize_t H, const Tensor *kernel, const ssize
 		DP_mat = malloc(T * sizeof(Tensor *));
 		for (int i = 0; i < T; i++)
 		{
-			Tensor *current = tensor_new(W, H, D);
+			Tensor *current = tensor_new(W, H, D, true);
 			DP_mat[i] = current;
 		}
 
@@ -76,14 +76,14 @@ Tensor **correlated_init(ssize_t W, ssize_t H, const Tensor *kernel, const ssize
 	else
 	{
 		// For serialization, we only allocate the previous step
-		prev = tensor_new(W, H, D);
+		prev = tensor_new(W, H, D, true);
 		for (int d = 0; d < D; d++)
 		{
 			matrix_set(prev->data[d], start_x, start_y, 1.0 / (double)D);
 		}
 	}
 
-	Tensor *angles_mask = tensor_new(kernel_width, kernel_width, D);
+	Tensor *angles_mask = tensor_new(kernel_width, kernel_width, D, true);
 	compute_overlap_percentages((int)kernel_width, (int)D, angles_mask);
 
 	for (ssize_t t = 1; t < T; t++)
@@ -92,7 +92,7 @@ Tensor **correlated_init(ssize_t W, ssize_t H, const Tensor *kernel, const ssize
 
 		if (use_serialization)
 		{
-			current = tensor_new(W, H, D);
+			current = tensor_new(W, H, D, true);
 		}
 		else
 		{
@@ -175,7 +175,7 @@ Tensor **correlated_init(ssize_t W, ssize_t H, const Tensor *kernel, const ssize
 			prev = current;
 		}
 
-		printf("DP: (%ld/%ld)\n", t, T);
+		// printf("DP: (%ld/%ld)\n", t, T);
 	}
 
 	// Cleanup for serialization mode
@@ -187,7 +187,7 @@ Tensor **correlated_init(ssize_t W, ssize_t H, const Tensor *kernel, const ssize
 
 	tensor_free(angles_mask);
 	free_Vector2D(dir_cell_set);
-	printf("done DP\n");
+	// printf("done DP\n");
 	return DP_mat;
 }
 
@@ -209,56 +209,65 @@ Tensor **correlated_visit(ssize_t W, ssize_t H, const Tensor *kernel, const ssiz
 	// For serialization mode, we only keep the previous step in memory
 	// For non-serialization mode, we allocate all steps
 	Tensor **DP_mat = NULL;
+	Tensor **visit_mat = NULL;
 	Tensor *prev = NULL;
+	Tensor *prev_vis = NULL;
 
 	DP_mat = malloc(T * sizeof(Tensor *));
+	visit_mat = malloc(T * sizeof(Tensor *));
 	for (int i = 0; i < T; i++)
 	{
-		Tensor *current = tensor_new(W, H, D);
+		Tensor *current = tensor_new(W, H, D, true);
 		DP_mat[i] = current;
+		Tensor *current_vis = tensor_new(W, H, D, true);
+		visit_mat[i] = current_vis;
 	}
+
 
 	for (int d = 0; d < D; d++)
 	{
-
-		// matrix_set(DP_mat[0]->data[d], start_x, start_y, 1.0 / (double)D);
 		if (!bool_get(target_area, start_x, start_y, W))
-			matrix_set_pair(DP_mat[0]->data[d], start_x, start_y, 0.0, 1.0 / (double)D);
+			matrix_set(visit_mat[0]->data[d], start_x, start_y, 0.0);
 		else
-			matrix_set_pair(DP_mat[0]->data[d], start_x, start_y, 1.0, 1.0 / (double)D);
+			matrix_set(visit_mat[0]->data[d], start_x, start_y, 1.0);
+		matrix_set(DP_mat[0]->data[d], start_x, start_y, 1.0 / (double)D);
 	}
+
 	prev = DP_mat[0];
+	prev_vis = visit_mat[0];
 	
 	// printf("matrix_get_pair at start (%zd, %zd, dir 0): %f, %f\n", start_x, start_y,
-	// 	   matrix_get_pair(DP_mat[0]->data[0], start_x, start_y).first,
-	// 	   matrix_get_pair(DP_mat[0]->data[0], start_x, start_y).second);
+	// 	   matrix_get_pair(DP_mat[0]->data[0], start_x, start_y)->first,
+	// 	   matrix_get_pair(DP_mat[0]->data[0], start_x, start_y)->second);
 	// printf("matrix_get_pair at (%zd, %zd, dir 0): %f, %f\n", 0, 0,
-	// 	   matrix_get_pair(DP_mat[1]->data[0], 0, 0).first,
-	// 	   matrix_get_pair(DP_mat[1]->data[0], 0, 0).second);
+	// 	   matrix_get_pair(DP_mat[1]->data[0], 0, 0)->first,
+	// 	   matrix_get_pair(DP_mat[1]->data[0], 0, 0)->second);
 
 
-	Tensor *angles_mask = tensor_new(kernel_width, kernel_width, D);
+	Tensor *angles_mask = tensor_new(kernel_width, kernel_width, D, true);
 	compute_overlap_percentages((int)kernel_width, (int)D, angles_mask);
 
 	for (ssize_t t = 1; t < T; t++)
 	{
 
-		printf("Starting DP step %zd/%zd\n", t, T);
 		Tensor *current = DP_mat[t];
+		Tensor *current_vis = visit_mat[t];
 
 		double sum_check = 0.0;
 
 #pragma omp parallel for collapse(3) schedule(static) reduction(+ : sum_check)
 		for (ssize_t d = 0; d < D; ++d)
 		{
-			for (ssize_t y = 0; y < H-1; ++y)
+			for (ssize_t y = 0; y < H; ++y)
 			{
-				for (ssize_t x = 0; x < W-1; ++x)
-				{
+				for (ssize_t x = 0; x < W; ++x)
+				{	
+					// printf("prev_vis: %f at (%zd, %zd, %zd, dir %zd)\n", matrix_get(prev_vis->data[d], x, y), t-1, x, y, d);	
 					double sum = 0.0;
 					double prob = 0;
 					for (int i = 0; i < dir_cell_set->sizes[d]; ++i)
 					{
+					
 						ssize_t prev_kernel_x = dir_cell_set->data[d][i].x;
 						ssize_t prev_kernel_y = dir_cell_set->data[d][i].y;
 
@@ -279,11 +288,13 @@ Tensor **correlated_visit(ssize_t W, ssize_t H, const Tensor *kernel, const ssiz
 						double factor = matrix_get(angles_mask->data[d], kernel_x, kernel_y);
 						for (int di = 0; di < D; di++)
 						{
-							Pair a = matrix_get_pair(prev->data[di], xx, yy);
-							double b = matrix_get(kernel->data[di], kernel_x, kernel_y);
-							sum += a.second * b * factor;
+							double a = matrix_get(prev->data[di], xx, yy);
+							double a_vis = matrix_get(prev_vis->data[di], xx, yy);
 
-							prob += a.first * a.second * b * factor;
+							double b = matrix_get(kernel->data[di], kernel_x, kernel_y);
+							sum += a * b * factor;
+
+							prob += a_vis * a * b * factor;
 
 
 							// double a = matrix_get(prev->data[di], xx, yy);
@@ -301,7 +312,11 @@ Tensor **correlated_visit(ssize_t W, ssize_t H, const Tensor *kernel, const ssiz
 					else if (sum > 0)
 						prob /= sum;
 
-					matrix_set_pair(current->data[d], x, y, prob, sum);
+					// printf("cur_vis: %f at (%zd, %zd, %zd, dir %zd)\n", matrix_get(current_vis->data[d], x, y), t-1, x, y, d);	
+
+					matrix_set(current_vis->data[d], x, y, prob);
+					matrix_set(current->data[d], x, y, sum);
+					// matrix_set_pair(current->data[d], x, y, prob, sum);
 					// matrix_set(current->data[d], x, y, sum);
 					sum_check += sum;
 				}
@@ -310,7 +325,6 @@ Tensor **correlated_visit(ssize_t W, ssize_t H, const Tensor *kernel, const ssiz
 
 		double sum_check_2 = 0.0;
 
-		printf("almost\n");
 
 #pragma omp parallel for collapse(3) schedule(static) reduction(+ : sum_check_2)
 		for (ssize_t d = 0; d < D; d++)
@@ -319,28 +333,27 @@ Tensor **correlated_visit(ssize_t W, ssize_t H, const Tensor *kernel, const ssiz
 			{
 				for (ssize_t x = 0; x < W; x++)
 				{
-					Pair val = matrix_get_pair(current->data[d], x, y);
-					// matrix_set_pair(current->data[d], x, y, val.first, val.second / sum_check);
+					double val = matrix_get(current->data[d], x, y);
+					// matrix_set_pair(current->data[d], x, y, val->first, val->second / sum_check);
 					if (sum_check > 0)
-						sum_check_2 += val.second / sum_check;
+						sum_check_2 += val / sum_check;
+
+					matrix_set(current->data[d], x, y, val / sum_check);
 					// double val = matrix_get(current->data[d], x, y);
-					matrix_set(current->data[d], x, y, val.second / sum_check);
+					// matrix_set(current->data[d], x, y, val->second / sum_check);
 					// if (sum_check > 0)
 					// 	sum_check_2 += val / sum_check;
 				}
 			}
 		}
+		prev = current;
+		prev_vis = current_vis;
 
 		assert(sum_check == 1.0);
-
-		printf("DP: (%ld/%ld)\n", t, T);
 	}
-	printf("done DP\n");
 	tensor_free(angles_mask);
-	printf("done2 DP\n");
 	free_Vector2D(dir_cell_set);
-	printf("done3 DP\n");
-	return DP_mat;
+	return visit_mat;
 }
 
 
@@ -403,7 +416,7 @@ Point2DArray *correlated_backtrace(bool use_serialization, Tensor **DP_Matrix, c
 	}
 
 	Tensor *angles_mask = NULL;
-	angles_mask = tensor_new(kernel_width, kernel_width, D);
+	angles_mask = tensor_new(kernel_width, kernel_width, D, true);
 	compute_overlap_percentages((int)kernel_width, (int)D, angles_mask);
 
 	size_t index = T - 1;
@@ -616,7 +629,7 @@ Point2DArray *correlated_multi_step(ssize_t W, ssize_t H, const char *dp_folder,
 Tensor **correlated_utilization_distribution(bool use_serialization, Tensor **DP_Matrix, const char *dp_folder, ssize_t T,
 											 const Tensor *kernel, ssize_t end_x, ssize_t end_y, const char *output_folder)
 {
-	printf("Calculating utilization distribution...\n");
+	// printf("Calculating utilization distribution...\n");
 	const ssize_t D = (ssize_t)kernel->len;
 	const ssize_t S = (ssize_t)kernel->data[0]->width / 2;
 	const ssize_t kernel_width = (ssize_t)kernel->data[0]->width;
@@ -626,7 +639,7 @@ Tensor **correlated_utilization_distribution(bool use_serialization, Tensor **DP
 	size_t H = DP_Matrix[0]->data[0]->height;
 
 	Tensor *angles_mask = NULL;
-	angles_mask = tensor_new(kernel_width, kernel_width, D);
+	angles_mask = tensor_new(kernel_width, kernel_width, D, true);
 	compute_overlap_percentages((int)kernel_width, (int)D, angles_mask);
 
 	assert(T >= 1);
@@ -641,7 +654,7 @@ Tensor **correlated_utilization_distribution(bool use_serialization, Tensor **DP
 
 	for (ssize_t t = 0; t < T; t++)
 	{
-		utilization_distribution[t] = tensor_new(DP_Matrix[0]->data[0]->width, DP_Matrix[0]->data[0]->height, D);
+		utilization_distribution[t] = tensor_new(DP_Matrix[0]->data[0]->width, DP_Matrix[0]->data[0]->height, D, true);
 		if (!utilization_distribution[t])
 		{
 			perror("Failed to allocate utilization distribution tensor");
@@ -751,7 +764,7 @@ Tensor **correlated_utilization_distribution(bool use_serialization, Tensor **DP
 			}
 		}
 
-		printf("Util: (%zu/%zu)\n", t, T);
+		// printf("Util: (%zu/%zu)\n", t, T);
 
 #pragma omp parallel for collapse(3) schedule(static)
 		for (int direction = 0; direction < D; ++direction)
@@ -770,202 +783,202 @@ Tensor **correlated_utilization_distribution(bool use_serialization, Tensor **DP
 	return utilization_distribution;
 }
 
-double visit_probability(bool use_serialization, Tensor **DP_Matrix, const char *dp_folder, ssize_t T,
-						 const Tensor *kernel, ssize_t start_x, ssize_t start_y, ssize_t end_x, ssize_t end_y, const bool *target_area, const char *output_folder)
-{
+// double visit_probability(bool use_serialization, Tensor **DP_Matrix, const char *dp_folder, ssize_t T,
+// 						 const Tensor *kernel, ssize_t start_x, ssize_t start_y, ssize_t end_x, ssize_t end_y, const bool *target_area, const char *output_folder)
+// {
 
-	printf("Calculating visit probabilities...\n");
-	printf("end_x: %zd, end_y: %zd\n", end_x, end_y);
-	printf("target_area: %p\n", (void *)target_area);
-	printf("target_area[0]: %d\n", target_area[0]);
+// 	printf("Calculating visit probabilities...\n");
+// 	printf("end_x: %zd, end_y: %zd\n", end_x, end_y);
+// 	printf("target_area: %p\n", (void *)target_area);
+// 	printf("target_area[0]: %d\n", target_area[0]);
 
-	printf("Calculating visit probabilities...\n");
-	const ssize_t D = (ssize_t)kernel->len;
-	const ssize_t S = (ssize_t)kernel->data[0]->width / 2;
-	const ssize_t kernel_width = (ssize_t)kernel->data[0]->width;
-	Vector2D *dir_cell_set = get_dir_kernel(D, kernel_width);
+// 	printf("Calculating visit probabilities...\n");
+// 	const ssize_t D = (ssize_t)kernel->len;
+// 	const ssize_t S = (ssize_t)kernel->data[0]->width / 2;
+// 	const ssize_t kernel_width = (ssize_t)kernel->data[0]->width;
+// 	Vector2D *dir_cell_set = get_dir_kernel(D, kernel_width);
 
-	size_t W = DP_Matrix[0]->data[0]->width;
-	size_t H = DP_Matrix[0]->data[0]->height;
+// 	size_t W = DP_Matrix[0]->data[0]->width;
+// 	size_t H = DP_Matrix[0]->data[0]->height;
 
-	if (target_area[end_y * W + end_x])
-	{
-		return 1.0;
-	}
+// 	if (target_area[end_y * W + end_x])
+// 	{
+// 		return 1.0;
+// 	}
 
-	printf("W: %zu, H: %zu\n", W, H);
+// 	printf("W: %zu, H: %zu\n", W, H);
 
-	Tensor *angles_mask = NULL;
-	angles_mask = tensor_new(kernel_width, kernel_width, D);
-	compute_overlap_percentages((int)kernel_width, (int)D, angles_mask);
+// 	Tensor *angles_mask = NULL;
+// 	angles_mask = tensor_new(kernel_width, kernel_width, D);
+// 	compute_overlap_percentages((int)kernel_width, (int)D, angles_mask);
 
-	assert(T >= 1);
-	assert(D >= 1);
+// 	assert(T >= 1);
+// 	assert(D >= 1);
 
-	Tensor **visit_probability = malloc((T) * sizeof(Tensor *));
-	if (!visit_probability)
-	{
-		perror("Failed to allocate empty DP_Matrix");
-		return -1;
-	}
+// 	Tensor **visit_probability = malloc((T) * sizeof(Tensor *));
+// 	if (!visit_probability)
+// 	{
+// 		perror("Failed to allocate empty DP_Matrix");
+// 		return -1;
+// 	}
 
-	for (ssize_t t = 0; t < T; t++)
-	{
-		visit_probability[t] = tensor_new(DP_Matrix[0]->data[0]->width, DP_Matrix[0]->data[0]->height, D);
-		if (!visit_probability[t])
-		{
-			perror("Failed to allocate utilization distribution tensor");
-			for (ssize_t j = 0; j < t; j++)
-			{
-				tensor_free(visit_probability[j]);
-			}
-			free(visit_probability);
-			return -1;
-		}
-	}
+// 	for (ssize_t t = 0; t < T; t++)
+// 	{
+// 		visit_probability[t] = tensor_new(DP_Matrix[0]->data[0]->width, DP_Matrix[0]->data[0]->height, D);
+// 		if (!visit_probability[t])
+// 		{
+// 			perror("Failed to allocate utilization distribution tensor");
+// 			for (ssize_t j = 0; j < t; j++)
+// 			{
+// 				tensor_free(visit_probability[j]);
+// 			}
+// 			free(visit_probability);
+// 			return -1;
+// 		}
+// 	}
 
-#pragma omp parallel for collapse(2) schedule(static)
-	for (size_t y = 0; y < H; ++y)
-	{
-		for (size_t x = 0; x < W; ++x)
-		{
-			if (!target_area[y * W + x])
-				continue;
+// #pragma omp parallel for collapse(2) schedule(static)
+// 	for (size_t y = 0; y < H; ++y)
+// 	{
+// 		for (size_t x = 0; x < W; ++x)
+// 		{
+// 			if (!target_area[y * W + x])
+// 				continue;
 
-			for (size_t t = 0; t < T; ++t)
-			{
-				for (size_t d = 0; d < D; d++)
-				{
-					matrix_set_pair(visit_probability[t]->data[d], x, y, 1.0, 0.0);
-				}
-			}
-		}
-	}
+// 			for (size_t t = 0; t < T; ++t)
+// 			{
+// 				for (size_t d = 0; d < D; d++)
+// 				{
+// 					matrix_set_pair(visit_probability[t]->data[d], x, y, 1.0, 0.0);
+// 				}
+// 			}
+// 		}
+// 	}
 
-	for (size_t d = 0; d < D; d++)
-	{
-		matrix_set_pair(visit_probability[T - 1]->data[d], end_x, end_y, 0, 1.0 / (double)D);
-	}
+// 	for (size_t d = 0; d < D; d++)
+// 	{
+// 		matrix_set_pair(visit_probability[T - 1]->data[d], end_x, end_y, 0, 1.0 / (double)D);
+// 	}
 
-	const size_t max_neighbors = (2 * S + 1) * (2 * S + 1) * D;
+// 	const size_t max_neighbors = (2 * S + 1) * (2 * S + 1) * D;
 
-	for (size_t t = T - 1; t > 0; --t)
-	{
-		printf("Processing time step %zu/%zu\n", t, T);
+// 	for (size_t t = T - 1; t > 0; --t)
+// 	{
+// 		printf("Processing time step %zu/%zu\n", t, T);
 
-		double prob_sum_t = 0.0;
+// 		double prob_sum_t = 0.0;
 
-		for (int direction = 0; direction < D; ++direction)
-		{
-			for (size_t y = 0; y < H; ++y)
-			{
-				for (size_t x = 0; x < W; ++x)
-				{
-					Pair curr_util = matrix_get_pair(visit_probability[t]->data[direction], x, y);
+// 		for (int direction = 0; direction < D; ++direction)
+// 		{
+// 			for (size_t y = 0; y < H; ++y)
+// 			{
+// 				for (size_t x = 0; x < W; ++x)
+// 				{
+// 					Pair curr_util = matrix_get_pair(visit_probability[t]->data[direction], x, y);
 
-					double prob_sum_xy = 0.0;
+// 					double prob_sum_xy = 0.0;
 
-					int dir_size = dir_cell_set->sizes[direction];
+// 					int dir_size = dir_cell_set->sizes[direction];
 
-					double *prev_util_xy = malloc(dir_size * D * sizeof(double));
+// 					double *prev_util_xy = malloc(dir_size * D * sizeof(double));
 
-					for (int d = 0; d < D; ++d)
-					{
+// 					for (int d = 0; d < D; ++d)
+// 					{
 
-						for (int i = 0; i < dir_size; ++i)
-						{
-							const ssize_t dx = dir_cell_set->data[direction][i].x;
-							const ssize_t dy = dir_cell_set->data[direction][i].y;
+// 						for (int i = 0; i < dir_size; ++i)
+// 						{
+// 							const ssize_t dx = dir_cell_set->data[direction][i].x;
+// 							const ssize_t dy = dir_cell_set->data[direction][i].y;
 
-							// Neighbor indices
-							const ssize_t prev_x = x - dx;
-							const ssize_t prev_y = y - dy;
+// 							// Neighbor indices
+// 							const ssize_t prev_x = x - dx;
+// 							const ssize_t prev_y = y - dy;
 
-							if (prev_x < 0 || prev_x >= W || prev_y < 0 || prev_y >= H)
-							{
-								continue;
-							}
+// 							if (prev_x < 0 || prev_x >= W || prev_y < 0 || prev_y >= H)
+// 							{
+// 								continue;
+// 							}
 
-							// Kernel indices
-							const ssize_t kernel_x = dx + S;
-							const ssize_t kernel_y = dy + S;
+// 							// Kernel indices
+// 							const ssize_t kernel_x = dx + S;
+// 							const ssize_t kernel_y = dy + S;
 
-							double p_b, p_b_a;
+// 							double p_b, p_b_a;
 
-							p_b = matrix_get(DP_Matrix[t - 1]->data[d], prev_x, prev_y);
+// 							p_b = matrix_get(DP_Matrix[t - 1]->data[d], prev_x, prev_y);
 
-							double b = matrix_get(kernel->data[d], kernel_x, kernel_y);
-							double factor = matrix_get(angles_mask->data[direction], kernel_x, kernel_y);
-							p_b_a = b * factor;
+// 							double b = matrix_get(kernel->data[d], kernel_x, kernel_y);
+// 							double factor = matrix_get(angles_mask->data[direction], kernel_x, kernel_y);
+// 							p_b_a = b * factor;
 
-							prob_sum_xy += p_b * p_b_a;
+// 							prob_sum_xy += p_b * p_b_a;
 
-							prev_util_xy[d * dir_size + i] = p_b * p_b_a;
-						}
-					}
+// 							prev_util_xy[d * dir_size + i] = p_b * p_b_a;
+// 						}
+// 					}
 
-					if (prob_sum_xy == 0.0)
-					{
-						free(prev_util_xy);
-						continue;
-					}
+// 					if (prob_sum_xy == 0.0)
+// 					{
+// 						free(prev_util_xy);
+// 						continue;
+// 					}
 
-					// printf(" curr_util: (%f, %f)\n", curr_util.first, curr_util.second);
-					for (int d = 0; d < D; ++d)
-					{
-						for (int i = 0; i < dir_cell_set->sizes[direction]; ++i)
-						{
-							const ssize_t dx = dir_cell_set->data[direction][i].x;
-							const ssize_t dy = dir_cell_set->data[direction][i].y;
+// 					// printf(" curr_util: (%f, %f)\n", curr_util->first, curr_util->second);
+// 					for (int d = 0; d < D; ++d)
+// 					{
+// 						for (int i = 0; i < dir_cell_set->sizes[direction]; ++i)
+// 						{
+// 							const ssize_t dx = dir_cell_set->data[direction][i].x;
+// 							const ssize_t dy = dir_cell_set->data[direction][i].y;
 
-							// Neighbor indices
-							const ssize_t prev_x = x - dx;
-							const ssize_t prev_y = y - dy;
+// 							// Neighbor indices
+// 							const ssize_t prev_x = x - dx;
+// 							const ssize_t prev_y = y - dy;
 
-							if (prev_x < 0 || prev_x >= W || prev_y < 0 || prev_y >= H)
-							{
-								continue;
-							}
+// 							if (prev_x < 0 || prev_x >= W || prev_y < 0 || prev_y >= H)
+// 							{
+// 								continue;
+// 							}
 
-							// printf("prev_x: %zu, prev_y: %zu, d: %d, t: %zu\n", prev_x, prev_y, d, t-1);
+// 							// printf("prev_x: %zu, prev_y: %zu, d: %d, t: %zu\n", prev_x, prev_y, d, t-1);
 
-							Pair prev_util = matrix_get_pair(visit_probability[t - 1]->data[d], prev_x, prev_y);
+// 							Pair* prev_util = matrix_get_pair(visit_probability[t - 1]->data[d], prev_x, prev_y);
 
-							prev_util.second += curr_util.second * prev_util_xy[d * dir_size + i] / prob_sum_xy;
+// 							prev_util->second += curr_util->second * prev_util_xy[d * dir_size + i] / prob_sum_xy;
 
-							prob_sum_t += curr_util.second * prev_util_xy[d * dir_size + i] / prob_sum_xy;
+// 							prob_sum_t += curr_util->second * prev_util_xy[d * dir_size + i] / prob_sum_xy;
 
-							if (target_area[prev_y * W + prev_x])
-							{
-								prev_util.first += (curr_util.second - curr_util.first) * prev_util_xy[d * dir_size + i] / prob_sum_xy;
-							}
+// 							if (target_area[prev_y * W + prev_x])
+// 							{
+// 								prev_util->first += (curr_util->second - curr_util->first) * prev_util_xy[d * dir_size + i] / prob_sum_xy;
+// 							}
 
-							matrix_set_pair(visit_probability[t - 1]->data[d], prev_x, prev_y, prev_util.first, prev_util.second);
-						}
-					}
-					free(prev_util_xy);
-				}
-			}
-		}
+// 							matrix_set_pair(visit_probability[t - 1]->data[d], prev_x, prev_y, prev_util->first, prev_util->second);
+// 						}
+// 					}
+// 					free(prev_util_xy);
+// 				}
+// 			}
+// 		}
 
-#pragma omp parallel for collapse(3) schedule(static)
-		for (int direction = 0; direction < D; ++direction)
-		{
-			for (size_t y = 0; y < H; ++y)
-			{
-				for (size_t x = 0; x < W; ++x)
-				{
-					Pair val = matrix_get_pair(visit_probability[t - 1]->data[direction], x, y);
-					matrix_set_pair(visit_probability[t - 1]->data[direction], x, y, val.first / prob_sum_t, val.second / prob_sum_t);
-				}
-			}
-		}
+// #pragma omp parallel for collapse(3) schedule(static)
+// 		for (int direction = 0; direction < D; ++direction)
+// 		{
+// 			for (size_t y = 0; y < H; ++y)
+// 			{
+// 				for (size_t x = 0; x < W; ++x)
+// 				{
+// 					Pair *val = matrix_get_pair(visit_probability[t - 1]->data[direction], x, y);
+// 					matrix_set_pair(visit_probability[t - 1]->data[direction], x, y, val->first / prob_sum_t, val->second / prob_sum_t);
+// 				}
+// 			}
+// 		}
 
-		printf("Vis: (%zu/%zu)\n", t, T);
-	}
+// 		printf("Vis: (%zu/%zu)\n", t, T);
+// 	}
 
-	printf("Visit probability calculation completed.\n");
-	printf("first: %f, second: %f\n", matrix_get_pair(visit_probability[0]->data[0], start_x, start_y).first, matrix_get_pair(visit_probability[0]->data[0], start_x, start_y).second);
+// 	printf("Visit probability calculation completed.\n");
+// 	printf("first: %f, second: %f\n", matrix_get_pair(visit_probability[0]->data[0], start_x, start_y)->first, matrix_get_pair(visit_probability[0]->data[0], start_x, start_y)->second);
 
-	return matrix_get_pair(visit_probability[0]->data[0], start_x, start_y).first;
-}
+// 	return matrix_get_pair(visit_probability[0]->data[0], start_x, start_y)->first;
+// }

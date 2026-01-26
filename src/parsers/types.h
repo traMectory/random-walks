@@ -57,7 +57,7 @@ typedef struct {
     ssize_t len; /**< The total number of elements (width * height). */
     union {
         double *points; /**< Pointer to the array of floating point elements. */
-        Pair *pairs; /**< Pointer to the array of Pair (double, double) elements. */
+        Pair **pairs; /**< Pointer to the array of Pair (double, double) elements. */
     } data;
 } Matrix;
 

@@ -33,7 +33,7 @@ Tensor *tensor_from_flat(const float *flat, uint32_t tensor_len, int32_t mat_wid
     size_t mat_len = mat_width * mat_height;
 
     for (size_t i = 0; i < tensor_len; ++i) {
-        t->data[i] = matrix_new(mat_width, mat_height);
+        t->data[i] = matrix_new(mat_width, mat_height, true);
         if (!t->data[i]) {
             tensor_free(t); // Hilfsfunktion zum Aufräumen
             return NULL;
@@ -69,7 +69,7 @@ Tensor **convert_dp_host_to_tensor(const float *dp_host, ssize_t T, ssize_t D, s
     for (ssize_t t = 0; t < T; ++t) {
         DP_Matrix[t] = tensor_new_empty(D); // tensor_new_empty: erstellt ein Tensor mit D Matrizen (nur Pointer)
         for (ssize_t d = 0; d < D; ++d) {
-            Matrix *m = matrix_new(W, H); // Beachte: matrix_new nimmt W, H (Breite, Höhe)
+            Matrix *m = matrix_new(W, H, true); // Beachte: matrix_new nimmt W, H (Breite, Höhe)
             for (ssize_t y = 0; y < H; ++y) {
                 for (ssize_t x = 0; x < W; ++x) {
                     size_t flat_index = ((t * D + d) * H + y) * W + x;

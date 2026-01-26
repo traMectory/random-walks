@@ -437,7 +437,7 @@ void display_kernels() {
             get_gaussian_parameters(p.diffusity, index_to_landmark_value(i), &sigma, &scale);
             Matrix *kernel = matrix_generator_gaussian_pdf(M, M, (double) sigma, (double) scale, p.bias_x, p.bias_y);
 
-            Tensor *result = tensor_new(M, M, 1);
+            Tensor *result = tensor_new(M, M, 1, true);
             result->len = 1;
             result->data[0] = kernel;
             matrix_print(kernel);
@@ -476,7 +476,7 @@ void generate_and_apply_terrain_kernels() {
 int main() {
     test_mixed();
     return 0;
-    auto matrix = matrix_new(15, 15);
+    auto matrix = matrix_new(15, 15, true);
     auto times = 100;
     auto SIZE = 400;
     Point2D points[times];

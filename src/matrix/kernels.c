@@ -20,7 +20,7 @@ Matrix *matrix_generator_gaussian_pdf(ssize_t width, ssize_t height, double sigm
 	scale = 1.0; // TODO: remove scaling
 	assert(sigma > 0 && "Sigma must be positive");
 	sigma = (sigma < 2.0) ? 2.0 : sigma;
-	Matrix *matrix = matrix_new(width, height);
+	Matrix *matrix = matrix_new(width, height, true);
 	if (matrix == NULL) return NULL;
 
 	const ssize_t width_half = width >> 1;
@@ -121,7 +121,7 @@ void get_gaussian_parameters(double diffusity, int terrain_value, double *out_si
 
 Matrix *generate_chi_kernel(const ssize_t size, const ssize_t subsample_size, int k, int d) {
 	const ssize_t big_size = size * subsample_size;
-	Matrix *m = matrix_new(big_size, big_size);
+	Matrix *m = matrix_new(big_size, big_size, true);
 	if (!m) return NULL;
 
 	ChiDistribution *chi = chi_distribution_new(k);
@@ -140,7 +140,7 @@ Matrix *generate_chi_kernel(const ssize_t size, const ssize_t subsample_size, in
 		}
 	}
 	free(chi);
-	Matrix *result = matrix_new(size, size);
+	Matrix *result = matrix_new(size, size, true);
 	if (!result) {
 		matrix_free(m);
 		return NULL;
@@ -158,7 +158,7 @@ void rotate_kernel_ss(Matrix *kernel, double deg, int subsampling) {
 	const ssize_t size = (ssize_t) kernel->height;
 	const ssize_t bin_width = size * subsampling;
 	const ssize_t total_size = bin_width * bin_width;
-	Matrix *values = matrix_new(bin_width, bin_width);
+	Matrix *values = matrix_new(bin_width, bin_width, true);
 	ScalarMapping *bins = (ScalarMapping *) calloc(total_size, sizeof(ScalarMapping));
 	if (!bins) {
 		matrix_free(values);
@@ -241,7 +241,7 @@ static double warped_normal(double mu, double rho, double x) {
 
 Matrix *generate_length_kernel_ss(const ssize_t size, const ssize_t subsampling, const double scaling) {
 	const ssize_t kernel_size = size * subsampling + 1;
-	Matrix *values = matrix_new(kernel_size, kernel_size);
+	Matrix *values = matrix_new(kernel_size, kernel_size, true);
 
 	double std_dev = sqrt(-3.0 * log10(0.9));
 	const ssize_t half_size = size * subsampling / 2;
@@ -257,7 +257,7 @@ Matrix *generate_length_kernel_ss(const ssize_t size, const ssize_t subsampling,
 	}
 
 	// Create the final kernel matrix
-	Matrix *kernel = matrix_new(size, size);
+	Matrix *kernel = matrix_new(size, size, true);
 
 	for (ssize_t y = 0; y < size * subsampling; y += subsampling) {
 		for (ssize_t x = 0; x < size * subsampling; x += subsampling) {
@@ -286,10 +286,10 @@ Matrix *generate_length_kernel_ss(const ssize_t size, const ssize_t subsampling,
 }
 
 Matrix *generate_angle_kernel_ss(size_t size, ssize_t subsampling) {
-	Matrix *kernel = matrix_new(size, size);
+	Matrix *kernel = matrix_new(size, size, true);
 
 	size_t grid_size = size * subsampling + 1;
-	Matrix *values = matrix_new(grid_size, grid_size);
+	Matrix *values = matrix_new(grid_size, grid_size, true);
 
 	const long long half = (long long) (size * subsampling) / 2;
 
@@ -335,7 +335,7 @@ Matrix *generate_combined_kernel_ss(Matrix *length_kernel, Matrix *angle_kernel)
 	    length_kernel->height != angle_kernel->height || length_kernel->width != angle_kernel->width) {
 		return NULL;
 	}
-	Matrix *combined = matrix_new(length_kernel->width, length_kernel->height);
+	Matrix *combined = matrix_new(length_kernel->width, length_kernel->height, true);
 	matrix_convolution(length_kernel, angle_kernel, combined);
 	matrix_normalize_L1(combined);
 	return combined;
@@ -343,7 +343,7 @@ Matrix *generate_combined_kernel_ss(Matrix *length_kernel, Matrix *angle_kernel)
 
 
 Tensor *generate_correlated_kernels(const ssize_t dirs, ssize_t size) {
-	Tensor *kernels = tensor_new(size, size, dirs);
+	Tensor *kernels = tensor_new(size, size, dirs, true);
 	if (!kernels) return NULL;
 
 	Matrix *length_kernel = generate_length_kernel_ss(size, 1, 0.0047);

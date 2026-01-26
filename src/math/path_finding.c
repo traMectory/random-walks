@@ -42,7 +42,7 @@ static int is_path_clear(const TerrainMap *terrain, KernelParametersMapping *map
 
 Matrix *get_reachability_kernel(const ssize_t x, const ssize_t y, const ssize_t kernel_size, const TerrainMap *terrain,
                                 KernelParametersMapping *mapping) {
-    Matrix *result = matrix_new(kernel_size, kernel_size);
+    Matrix *result = matrix_new(kernel_size, kernel_size, true);
     if (x < 0 || x >= terrain->width || y < 0 || y >= terrain->height) { return result; }
     if (is_forbidden_landmark(terrain_at(x, y, terrain), mapping)) { return result; }
     const ssize_t kernel_center_x = (kernel_size) / 2;
@@ -171,7 +171,7 @@ static double get_path_factor(const TerrainMap *terrain, KernelParametersMapping
 
 Matrix *get_reachability_kernel_soft(const ssize_t x, const ssize_t y, const ssize_t kernel_size,
                                      const TerrainMap *terrain, KernelParametersMapping *mapping) {
-    Matrix *result = matrix_new(kernel_size, kernel_size);
+    Matrix *result = matrix_new(kernel_size, kernel_size, true);
     matrix_fill(result, 0.0);
 
     if (x < 0 || x >= terrain->width || y < 0 || y >= terrain->height)
