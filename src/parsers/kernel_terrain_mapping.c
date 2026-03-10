@@ -60,31 +60,36 @@ void init_transition_matrix(KernelParametersMapping *mapping) {
 
 int landmark_to_index(enum landmarkType terrain_value) {
     switch (terrain_value) {
-        case TREE_COVER: // Value 10
+        // Extra landmarks
+        case UNKNOWN:
             return 0;
-        case SHRUBLAND: // Value 20
+        case ROCKY_GROUNDS:
             return 1;
-        case GRASSLAND: // Value 30
+        case GALLERIES:
             return 2;
-        case CROPLAND: // Value 40
+        case ANNUALS:
             return 3;
-        case BUILT_UP: // Value 50
+        case PERENNIALS:
             return 4;
-        case SPARSE_VEGETATION: // Value 60 (Desert-like, open)
-            return 5;
-        case SNOW_AND_ICE: // Value 70
-            return 6;
-        case WATER: // Value 80 (Assuming terrestrial agent, difficult to traverse)
-            return 7;
-        case HERBACEOUS_WETLAND: // Value 90 (Marshes, bogs)
-            return 8;
-        case MANGROVES: // Value 95
-            return 9;
-        case MOSS_AND_LICHEN: // Value 100 (Tundra-like, uneven ground)
-            return 10;
-        default: return -1; // should not happen
+
+        // Terrain classes
+        case TREE_COVER:            return 5;   // 10
+        case SHRUBLAND:             return 6;   // 20
+        case GRASSLAND:             return 7;   // 30
+        case CROPLAND:              return 8;   // 40
+        case BUILT_UP:              return 9;   // 50
+        case SPARSE_VEGETATION:     return 10;  // 60
+        case SNOW_AND_ICE:          return 11;  // 70
+        case WATER:                 return 12;  // 80
+        case HERBACEOUS_WETLAND:    return 13;  // 90
+        case MANGROVES:             return 14;  // 95
+        case MOSS_AND_LICHEN:       return 15;  // 100
+
+        default:
+            return -1; // should not happen
     }
 }
+
 
 enum kernel_mode {
     MODE_MIXED,
@@ -193,6 +198,30 @@ static KernelParameters make_kernel_params(const enum landmarkType terrain_value
     return params;
 }
 
+// KernelParametersMapping *create_custom_mapping(const int base_step_size, const enum kernel_mode mode) {
+//     KernelParametersMapping *mapping = (KernelParametersMapping *) malloc(sizeof(KernelParametersMapping));
+//     if (!mapping) {
+//         perror("malloc kernels mapping");
+//         return NULL;
+//     }
+//     mapping->kind = KPM_KIND_PARAMETERS;
+//     mapping->has_forbidden_landmarks = false;
+//     mapping->forbidden_landmarks_count = 0;
+
+//     for (int i = 0; i < LAND_MARKS_COUNT; i++) {
+//         mapping->forbidden_landmarks[i] = 0;
+//     }
+//     mapping->forbidden_landmarks_count = 0;
+//     mapping->has_forbidden_landmarks = false;
+
+//     for (int i = 0; i < LAND_MARKS_COUNT; i++) {
+//         KernelParameters params = make_kernel_params(landmarks[i], AIRBORNE, base_step_size, mode);
+//         mapping->data.parameters[i] = params;
+//     }
+//     init_transition_matrix(mapping);
+//     return mapping;
+// }
+
 KernelParametersMapping *create_default_mapping(const enum animal_type animal_type,
                                                 const int base_step_size, const enum kernel_mode mode) {
     KernelParametersMapping *params_mapping = malloc(sizeof(KernelParametersMapping));
@@ -262,6 +291,9 @@ void set_landmark_mapping(KernelParametersMapping *kernel_mapping, const enum la
     assert((!params->is_brownian && params->D > 1) || (params->is_brownian && params->D == 1));
     const int index = landmark_to_index(terrain_value);
     kernel_mapping->data.parameters[index] = *params;
+
+    assert(index >= 0 && index < LAND_MARKS_COUNT);
+
     if (is_forbidden_landmark(terrain_value, kernel_mapping)) {
         for (int i = 0; i < LAND_MARKS_COUNT; ++i)
             if (kernel_mapping->forbidden_landmarks[i] == terrain_value)
@@ -276,6 +308,7 @@ void set_landmark_mapping(KernelParametersMapping *kernel_mapping, const enum la
 void set_landmark_kernel(KernelParametersMapping *kernel_mapping, enum landmarkType terrain_value,
                          Matrix *kernel, ssize_t dirs) {
     const int index = landmark_to_index(terrain_value);
+
     Tensor *tensor;
     if (dirs == 1) {
         tensor = tensor_from_single_matrix(kernel);

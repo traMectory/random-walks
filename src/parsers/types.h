@@ -177,9 +177,14 @@ typedef struct {
     ssize_t bias_y;
 } KernelParameters;
 
-#define LAND_MARKS_COUNT  11
+#define LAND_MARKS_COUNT  16
 
 enum landmarkType {
+    UNKNOWN = 0,
+    ROCKY_GROUNDS = 1,
+    GALLERIES = 2,
+    ANNUALS = 3,
+    PERENNIALS = 4,
     TREE_COVER = 10,
     SHRUBLAND = 20,
     GRASSLAND = 30,
@@ -194,6 +199,7 @@ enum landmarkType {
 };
 
 static enum landmarkType landmarks[LAND_MARKS_COUNT] = {
+    ROCKY_GROUNDS, GALLERIES, ANNUALS, PERENNIALS,
     TREE_COVER, SHRUBLAND, GRASSLAND, CROPLAND, BUILT_UP, SPARSE_VEGETATION,
     SNOW_AND_ICE, WATER, HERBACEOUS_WETLAND, MANGROVES, MOSS_AND_LICHEN
 };

@@ -19,7 +19,7 @@ Matrix *matrix_generator_gaussian_pdf(ssize_t width, ssize_t height, double sigm
                                       ssize_t y_offset) {
 	scale = 1.0; // TODO: remove scaling
 	assert(sigma > 0 && "Sigma must be positive");
-	sigma = (sigma < 2.0) ? 2.0 : sigma;
+	// sigma = (sigma < 2.0) ? 2.0 : sigma;
 	Matrix *matrix = matrix_new(width, height, true);
 	if (matrix == NULL) return NULL;
 
@@ -96,6 +96,11 @@ Matrix *matrix_gaussian_pdf_alpha(ssize_t width, ssize_t height, double sigma, d
 void get_gaussian_parameters(double diffusity, int terrain_value, double *out_sigma, double *out_scale) {
 	// Base sigma-scaling factors per terrain type
 	const double terrain_modifiers[] = {
+		1.0f, // 0: Unknown
+		1.0f, // 1: Rocky grounds
+		1.0f, // 2: Galleries (more spread)
+		1.0f, // 3: Annuals (wide spread)
+		1.0f, // 4: Perennials
 		0.8f, // 10: Tree cover (reduced spread)
 		1.1f, // 20: Shrubland
 		1.3f, // 30: Grassland
@@ -108,15 +113,18 @@ void get_gaussian_parameters(double diffusity, int terrain_value, double *out_si
 		0.7f, // 95: Mangroves
 		1.2f // 100: Moss/lichens
 	};
-	// Normalize terrain value to array index (assuming class values 10,20,...100)
-	int terrain_index = (terrain_value / 10) - 1;
-	terrain_index = fmax(0, fmin(terrain_index, 10));
+	// // Normalize terrain value to array index (assuming class values 10,20,...100)
+	// int terrain_index = (terrain_value / 10) - 1;
+	// terrain_index = fmax(0, fmin(terrain_index, 10));
 
-	double effective_diffusity = diffusity * terrain_modifiers[terrain_index];
+	// double effective_diffusity = diffusity * terrain_modifiers[terrain_index];
 
-	// Sigma-Mindestwert einführen (z.B. 1.5)
-	*out_sigma = fmax(1.5f, 0.5f + effective_diffusity * 1.5f); // Min. 1.5
-	*out_scale = 1.0f; // Scaling deaktiviert
+	*out_sigma = sqrt(2*diffusity); // Basierend auf Diffusität, skaliert für realistischere Bewegungen
+	*out_scale = 1.0f;
+
+	// // Sigma-Mindestwert einführen (z.B. 1.5)
+	// *out_sigma = fmax(1.5f, 0.5f + effective_diffusity * 1.5f); // Min. 1.5
+	// *out_scale = 1.0f; // Scaling deaktiviert
 }
 
 Matrix *generate_chi_kernel(const ssize_t size, const ssize_t subsample_size, int k, int d) {
@@ -474,9 +482,12 @@ Tensor *generate_tensor(const KernelParameters *p, int terrain_value, bool full_
                         const TensorSet *correlated_tensors, bool serialized) {
 	ssize_t M = p->S * 2 + 1;
 	Tensor *result = NULL;
+
 	if (p->is_brownian) {
 		double scale, sigma;
 		get_gaussian_parameters(p->diffusity, terrain_value, &sigma, &scale);
+
+		// printf("Terrain: %zu, Diffusity: %.2f, Sigma: %.2f, Scale: %.2f\n", terrain_value, p->diffusity, sigma, scale);
 		Matrix *kernel;
 		if (full_bias)
 			kernel = matrix_generator_gaussian_pdf(M, M, (double) sigma, (double) scale, p->bias_x, p->bias_y);
